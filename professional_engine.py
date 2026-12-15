@@ -74,6 +74,36 @@ def apply_cube_lut(rgb, lut, strength=100):
     return np.clip(rgb.astype(np.float32) * (1-amount) + mapped * amount, 0, 255).astype(np.uint8)
 
 
+
+HSL_CHANNELS = {
+    "red": 0, "orange": 15, "yellow": 30, "green": 60,
+    "aqua": 90, "blue": 120, "purple": 145, "magenta": 165,
+}
+
+
+def apply_hsl_channels(rgb, settings):
+    """Apply independent hue, saturation and lightness adjustments per hue band."""
+    hls = cv2.cvtColor(rgb, cv2.COLOR_RGB2HLS).astype(np.float32)
+    hue = hls[:, :, 0]
+    saturation = hls[:, :, 2]
+    for channel, center in HSL_CHANNELS.items():
+        hue_shift = float(settings.get(f"hsl_{channel}_hue", 0))
+        sat_shift = float(settings.get(f"hsl_{channel}_sat", 0))
+        light_shift = float(settings.get(f"hsl_{channel}_light", 0))
+        if not (hue_shift or sat_shift or light_shift):
+            continue
+        # Circular hue distance; soften transitions to avoid visible color bands.
+        distance = np.abs(hue - center)
+        distance = np.minimum(distance, 180.0 - distance)
+        mask = np.exp(-0.5 * (distance / 8.0) ** 2)
+        mask *= np.clip(saturation / 48.0, 0.0, 1.0)
+        mask = mask[:, :, None]
+        hls[:, :, 0] = np.mod(hls[:, :, 0] + mask[:, :, 0] * hue_shift * 0.5, 180.0)
+        hls[:, :, 2] = np.clip(hls[:, :, 2] + mask[:, :, 0] * sat_shift * 2.55, 0, 255)
+        hls[:, :, 1] = np.clip(hls[:, :, 1] + mask[:, :, 0] * light_shift * 2.55, 0, 255)
+    return cv2.cvtColor(np.uint8(np.clip(hls, 0, 255)), cv2.COLOR_HLS2RGB)
+
+
 def _protection_masks(rgb):
     """Soft heuristic masks; not a substitute for manual/AI segmentation."""
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
@@ -126,7 +156,7 @@ def process_image(image, settings, reference=None, lut=None):
         hsv[:, :, 1] *= 1 + settings["saturation"] / 100.0
         graded = cv2.cvtColor(np.uint8(np.clip(hsv, 0, 255)), cv2.COLOR_HSV2RGB)
 
-    graded = apply_cube_lut(graded, lut, settings.get("lut_strength", 100))
+    graded = apply_hsl_channels(graded, settings)\n    graded = apply_cube_lut(graded, lut, settings.get("lut_strength", 100))
     skin, whites, darks = _protection_masks(original)
     # Protection sliders blend the original pixels back into the processed result.
     protection = np.clip(
