@@ -4,7 +4,7 @@ Windows masaüstü fotoğraf renk düzenleme uygulaması. Tekli ve toplu düzenl
 
 ## Sürüm
 
-**0.2.0 – Profesyonel renk motoru başlangıcı**
+**0.3.0 – HSL renk kanalı kontrolü**
 
 Bu sürüm önceki prototipin birebir ZIP kopyası değildir; proje için GitHub üzerinde yeniden oluşturulan kaynak kodunun geliştirilmiş devamıdır.
 
@@ -13,7 +13,7 @@ Bu sürüm önceki prototipin birebir ZIP kopyası değildir; proje için GitHub
 - Tek fotoğraf düzenleme ve Bej başlangıç preseti
 - Pozlama, sıcaklık, tint, kontrast, parlak alan, gölge, doygunluk ve krem tonu
 - Referans fotoğrafla LAB tabanlı temel renk eşleştirme
-- **3D .cube LUT yükleme ve yoğunluk kontrolü**
+- **HSL paneli:** Kırmızı, turuncu, sarı, yeşil, aqua, mavi, mor ve magenta kanallarına ayrı ton, doygunluk ve açıklık ayarı\n- **3D .cube LUT yükleme ve yoğunluk kontrolü**
 - **Ten tonu, gelinlik/beyaz alan ve koyu alan koruma kontrolleri**
 - Orijinal / düzenlenmiş görüntü karşılaştırma düğmesi
 - JPEG, PNG ve TIFF dışa aktarma
