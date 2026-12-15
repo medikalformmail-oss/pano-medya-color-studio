@@ -121,6 +121,8 @@ class ColorStudio:
         try:
             opened = Image.open(path)
             self.source_exif = opened.getexif()
+            if self.source_exif:
+                self.source_exif[274] = 1
             self.source_icc = opened.info.get("icc_profile")
             self.source = ImageOps.exif_transpose(opened).convert("RGB")
             self.show_original = False
@@ -219,8 +221,11 @@ class ColorStudio:
                 options["icc_profile"] = icc
             if exif:
                 options["exif"] = exif.tobytes()
-        elif suffix in {".tif", ".tiff"} and icc:
-            options["icc_profile"] = icc
+        elif suffix in {".tif", ".tiff", ".png"}:
+            if icc:
+                options["icc_profile"] = icc
+            if suffix == ".png" and exif:
+                options["exif"] = exif.tobytes()
         image.save(path, **options)
 
     def save_image(self):
@@ -257,6 +262,8 @@ class ColorStudio:
             try:
                 opened = Image.open(path)
                 exif = opened.getexif()
+                if exif:
+                    exif[274] = 1
                 icc = opened.info.get("icc_profile")
                 image = ImageOps.exif_transpose(opened).convert("RGB")
                 result = grade_image(image, settings_snapshot, reference_snapshot, lut_snapshot)
