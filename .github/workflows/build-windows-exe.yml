@@ -29,6 +29,12 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
+      - name: Python kodunu derleme kontrolünden geçir
+        run: python -m compileall -q .
+
+      - name: Motor testlerini çalıştır
+        run: python -m unittest discover -s tests -v
+
       - name: EXE oluştur
         run: pyinstaller --noconfirm --clean --onefile --windowed --name PanoMedyaColorStudio pano_medya_color_studio.py
 
