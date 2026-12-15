@@ -1,11 +1,8 @@
-import os
 import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
 
-import cv2
-import numpy as np
 from PIL import Image, ImageTk, ImageOps
 from professional_engine import process_image, load_cube
 
@@ -19,7 +16,10 @@ DEFAULTS = {
     "skin_protect": 65, "white_protect": 75, "dark_protect": 55, "lut_strength": 100
 }
 
-def grade_image(image, settings, reference=None, lut=None):\n    return process_image(image, settings, reference, lut)\n\nclass ColorStudio:
+def grade_image(image, settings, reference=None, lut=None):
+    return process_image(image, settings, reference, lut)
+
+class ColorStudio:
     def __init__(self, root):
         self.root = root
         self.root.title(f"{APP_NAME}  |  v{VERSION}")
@@ -55,7 +55,9 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         toolbar = ttk.Frame(self.root, padding=(16, 4))
         toolbar.pack(fill="x")
         ttk.Button(toolbar, text="Fotoğraf Aç", command=self.open_image).pack(side="left", padx=3)
-        ttk.Button(toolbar, text="Referans Fotoğrafı", command=self.open_reference).pack(side="left", padx=3)\n        ttk.Button(toolbar, text="3D LUT Yükle (.cube)", command=self.open_lut).pack(side="left", padx=3)\n        ttk.Button(toolbar, text="Önce / Sonra", command=self.toggle_compare).pack(side="left", padx=3)
+        ttk.Button(toolbar, text="Referans Fotoğrafı", command=self.open_reference).pack(side="left", padx=3)
+        ttk.Button(toolbar, text="3D LUT Yükle (.cube)", command=self.open_lut).pack(side="left", padx=3)
+        ttk.Button(toolbar, text="Önce / Sonra", command=self.toggle_compare).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Düzenlenmiş Fotoğrafı Kaydet", command=self.save_image).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Toplu Düzenle", command=self.batch_dialog).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Bej Preseti", command=self.apply_preset).pack(side="right", padx=3)
@@ -158,9 +160,10 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         self._refresh_preview()
 
     def reset(self):
-        self.settings = {k: 0 for k in DEFAULTS}\n        self.settings.update({"skin_protect": 65, "white_protect": 75, "dark_protect": 55, "lut_strength": 100})
+        self.settings = {k: 0 for k in DEFAULTS}
+        self.settings.update({"skin_protect": 65, "white_protect": 75, "dark_protect": 55, "lut_strength": 100})
         for key, var in self.vars.items():
-            var.set(0)
+            var.set(self.settings[key])
         self._sync_scales()
         self._refresh_preview()
 
@@ -207,17 +210,17 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         self.status.set("Orijinal görüntü" if self.show_original else "Düzenlenmiş görüntü")
         self._refresh_preview()
 
-    def _save_result(self, image, path):
+    def _save_result(self, image, path, exif=None, icc=None):
         suffix = Path(path).suffix.lower()
         options = {}
         if suffix in {".jpg", ".jpeg"}:
             options = {"quality": 95, "optimize": True, "progressive": True}
-            if self.source_icc:
-                options["icc_profile"] = self.source_icc
-            if self.source_exif:
-                options["exif"] = self.source_exif.tobytes()
-        elif suffix in {".tif", ".tiff"} and self.source_icc:
-            options["icc_profile"] = self.source_icc
+            if icc:
+                options["icc_profile"] = icc
+            if exif:
+                options["exif"] = exif.tobytes()
+        elif suffix in {".tif", ".tiff"} and icc:
+            options["icc_profile"] = icc
         image.save(path, **options)
 
     def save_image(self):
@@ -241,7 +244,10 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         output = filedialog.askdirectory(title="Çıktı klasörünü seçin")
         if not output:
             return
-        settings_snapshot = self.settings.copy()\n        reference_snapshot = self.reference.copy() if self.reference is not None else None\n        lut_snapshot = self.lut\n        threading.Thread(target=self._batch_worker, args=(folder, output, settings_snapshot, reference_snapshot, lut_snapshot), daemon=True).start()
+        settings_snapshot = self.settings.copy()
+        reference_snapshot = self.reference.copy() if self.reference is not None else None
+        lut_snapshot = self.lut
+        threading.Thread(target=self._batch_worker, args=(folder, output, settings_snapshot, reference_snapshot, lut_snapshot), daemon=True).start()
 
     def _batch_worker(self, folder, output, settings_snapshot, reference_snapshot, lut_snapshot):
         extensions = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
@@ -249,10 +255,13 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         done, errors = 0, 0
         for path in paths:
             try:
-                image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+                opened = Image.open(path)
+                exif = opened.getexif()
+                icc = opened.info.get("icc_profile")
+                image = ImageOps.exif_transpose(opened).convert("RGB")
                 result = grade_image(image, settings_snapshot, reference_snapshot, lut_snapshot)
                 target = Path(output) / f"{path.stem}_pano{path.suffix.lower()}"
-                self._save_result(result, target, image.getexif(), image.info.get("icc_profile"))
+                self._save_result(result, target, exif, icc)
                 done += 1
             except Exception:
                 errors += 1
