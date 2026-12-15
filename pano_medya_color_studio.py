@@ -7,7 +7,7 @@ from PIL import Image, ImageTk, ImageOps
 from professional_engine import process_image, load_cube
 
 APP_NAME = "Pano Medya Color Studio"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 DEFAULTS = {
     "exposure": 8, "temperature": -12, "tint": -5, "contrast": 8,
@@ -57,6 +57,7 @@ class ColorStudio:
         ttk.Button(toolbar, text="Fotoğraf Aç", command=self.open_image).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Referans Fotoğrafı", command=self.open_reference).pack(side="left", padx=3)
         ttk.Button(toolbar, text="3D LUT Yükle (.cube)", command=self.open_lut).pack(side="left", padx=3)
+        ttk.Button(toolbar, text="HSL Renk Paneli", command=self.open_hsl_panel).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Önce / Sonra", command=self.toggle_compare).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Düzenlenmiş Fotoğrafı Kaydet", command=self.save_image).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Toplu Düzenle", command=self.batch_dialog).pack(side="left", padx=3)
@@ -191,6 +192,90 @@ class ColorStudio:
                         for scale, key in zip(scales, DEFAULTS):
                             scale.set(self.settings[key])
 
+
+
+    def open_hsl_panel(self):
+        if getattr(self, "hsl_window", None) is not None and self.hsl_window.winfo_exists():
+            self.hsl_window.lift()
+            return
+        window = tk.Toplevel(self.root)
+        self.hsl_window = window
+        window.title("HSL • Renk Kanalı Düzenleme")
+        window.geometry("440x390")
+        window.resizable(False, False)
+        window.transient(self.root)
+        frame = ttk.Frame(window, padding=18)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Renk Kanalı", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        names = {
+            "Kırmızı": "red", "Turuncu": "orange", "Sarı": "yellow",
+            "Yeşil": "green", "Aqua": "aqua", "Mavi": "blue",
+            "Mor": "purple", "Magenta": "magenta"
+        }
+        reverse_names = {value: key for key, value in names.items()}
+        selected = tk.StringVar(value="Kırmızı")
+        chooser = ttk.Combobox(frame, textvariable=selected, values=list(names), state="readonly")
+        chooser.pack(fill="x", pady=(5, 16))
+        controls = {}
+        value_labels = {}
+        self._hsl_loading = False
+
+        def load_channel(_event=None):
+            self._hsl_loading = True
+            channel = names[selected.get()]
+            for suffix, variable in controls.items():
+                variable.set(self.settings[f"hsl_{channel}_{suffix}"])
+                value_labels[suffix].configure(text=str(self.settings[f"hsl_{channel}_{suffix}"]))
+            self._hsl_loading = False
+
+        def changed(suffix, value):
+            if self._hsl_loading:
+                return
+            channel = names[selected.get()]
+            number = int(round(float(value)))
+            self.settings[f"hsl_{channel}_{suffix}"] = number
+            value_labels[suffix].configure(text=str(number))
+            self._refresh_preview()
+
+        for suffix, label, low, high in (
+            ("hue", "Renk tonu", -30, 30),
+            ("sat", "Doygunluk", -100, 100),
+            ("light", "Açıklık", -100, 100),
+        ):
+            line = ttk.Frame(frame)
+            line.pack(fill="x", pady=9)
+            ttk.Label(line, text=label).pack(side="left")
+            value = ttk.Label(line, text="0", width=5, anchor="e")
+            value.pack(side="right")
+            value_labels[suffix] = value
+            variable = tk.IntVar(value=0)
+            controls[suffix] = variable
+            scale = ttk.Scale(frame, from_=low, to=high, orient="horizontal",
+                              command=lambda v, key=suffix: changed(key, v))
+            scale.pack(fill="x")
+            controls[suffix + "_scale"] = scale
+
+        def select_channel(event=None):
+            load_channel()
+            channel = names[selected.get()]
+            for suffix in ("hue", "sat", "light"):
+                controls[suffix + "_scale"].set(self.settings[f"hsl_{channel}_{suffix}"])
+
+        chooser.bind("<<ComboboxSelected>>", select_channel)
+        ttk.Label(frame, text="Seçilen renk aralığı, yumuşak geçişle düzenlenir.",
+                  foreground="#70665c").pack(anchor="w", pady=(16, 4))
+        ttk.Button(frame, text="Bu kanalın ayarlarını sıfırla",
+                   command=lambda: self._reset_hsl_channel(names[selected.get()], controls, value_labels)).pack(fill="x")
+        window.protocol("WM_DELETE_WINDOW", window.destroy)
+        load_channel()
+
+    def _reset_hsl_channel(self, channel, controls, value_labels):
+        for suffix in ("hue", "sat", "light"):
+            self.settings[f"hsl_{channel}_{suffix}"] = 0
+            controls[suffix].set(0)
+            controls[suffix + "_scale"].set(0)
+            value_labels[suffix].configure(text="0")
+        self._refresh_preview()
 
     def open_lut(self):
         path = filedialog.askopenfilename(title="3D LUT dosyası seçin",
