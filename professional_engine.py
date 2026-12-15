@@ -156,7 +156,8 @@ def process_image(image, settings, reference=None, lut=None):
         hsv[:, :, 1] *= 1 + settings["saturation"] / 100.0
         graded = cv2.cvtColor(np.uint8(np.clip(hsv, 0, 255)), cv2.COLOR_HSV2RGB)
 
-    graded = apply_hsl_channels(graded, settings)\n    graded = apply_cube_lut(graded, lut, settings.get("lut_strength", 100))
+    graded = apply_hsl_channels(graded, settings)
+    graded = apply_cube_lut(graded, lut, settings.get("lut_strength", 100))
     skin, whites, darks = _protection_masks(original)
     # Protection sliders blend the original pixels back into the processed result.
     protection = np.clip(
