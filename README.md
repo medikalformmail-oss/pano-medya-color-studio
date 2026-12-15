@@ -1,56 +1,48 @@
 # Pano Medya Color Studio
 
-Windows masaüstü fotoğraf renk düzenleme uygulaması. Tekli fotoğraf düzenleme, referans fotoğrafla temel renk eşleştirme, Bej preset ve klasör bazlı toplu işleme içerir.
+Windows masaüstü fotoğraf renk düzenleme uygulaması. Tekli ve toplu düzenleme, referans fotoğraf, 3D LUT ve düğün fotoğrafçılığına yönelik koruma kontrolleri içerir.
 
 ## Sürüm
 
-**0.1.0 – İlk kaynak kodu**
+**0.2.0 – Profesyonel renk motoru başlangıcı**
 
-> Bu kaynak, önceki prototipin konuşma geçmişinde kayıtlı özelliklerine dayanılarak yeniden oluşturulmuş ilk GitHub sürümüdür. Önceki ZIP'in birebir dosya kopyası olduğu iddia edilmez.
-
-## Gereksinimler
-
-- Windows 10/11
-- Python 3.10 veya üzeri
-- İnternet bağlantısı (ilk kurulumda Python paketleri için)
-
-## Çalıştırma
-
-1. Depoyu bilgisayarınıza indirin veya klonlayın.
-2. `Baslat.bat` dosyasını çalıştırın.
-3. Uygulama ilk açılışta gerekli Python paketlerini yükler.
-
-Komut satırından:
-
-```powershell
-py -3 -m pip install -r requirements.txt
-py -3 pano_medya_color_studio.py
-```
-
-## EXE oluşturma
-
-`EXE_Olustur.bat` dosyasını çalıştırın. Çıktı `dist/PanoMedyaColorStudio.exe` altında oluşur.
+Bu sürüm önceki prototipin birebir ZIP kopyası değildir; proje için GitHub üzerinde yeniden oluşturulan kaynak kodunun geliştirilmiş devamıdır.
 
 ## Özellikler
 
-- Tek fotoğraf açma ve düzenleme
-- Referans fotoğrafla LAB istatistik tabanlı renk eşleştirme
-- Pozlama, sıcaklık, tint, kontrast, parlak alan, gölge, doygunluk ve krem tonu kontrolleri
-- Bej başlangıç preseti
+- Tek fotoğraf düzenleme ve Bej başlangıç preseti
+- Pozlama, sıcaklık, tint, kontrast, parlak alan, gölge, doygunluk ve krem tonu
+- Referans fotoğrafla LAB tabanlı temel renk eşleştirme
+- **3D .cube LUT yükleme ve yoğunluk kontrolü**
+- **Ten tonu, gelinlik/beyaz alan ve koyu alan koruma kontrolleri**
+- Orijinal / düzenlenmiş görüntü karşılaştırma düğmesi
 - JPEG, PNG ve TIFF dışa aktarma
-- Seçilen klasördeki görselleri ayrı çıktı klasörüne toplu işleme
+- EXIF yön bilgisini uygulama; mevcut EXIF ve ICC profilini mümkün olduğunca koruma
+- Toplu işlemde ayar, referans fotoğraf ve LUT anlık görüntüsü kullanma
 - Orijinal fotoğrafların üzerine yazmama
 
-## Bilinen sınırlamalar
+## Önemli teknik not
 
-Bu sürüm ilk çalışan prototip seviyesindedir. Yüz/ten, gelinlik, beyaz gömlek ve siyah takım elbise için bölgesel koruma maskeleri; RAW işleme; LUT desteği; alt klasörleri tarama; EXIF/renk profili koruma ve gelişmiş karşılaştırmalı önizleme henüz bulunmaz. LAB renk eşleştirme global istatistik tabanlıdır; profesyonel AI renk aktarımı değildir.
+Ten, beyaz ve koyu alan koruması bu sürümde renk/parlaklık eşiklerine dayalı yumuşak sezgisel maskeler kullanır. Bunlar yapay zekâ ile yüz tanıma veya kusursuz nesne segmentasyonu değildir. Özellikle karışık ışıkta ve farklı ten renklerinde sonuçlar kontrol edilmelidir. Orijinal fotoğrafları saklayın ve dışa aktarılan örnekleri gözle doğrulayın.
 
-## Geliştirme yol haritası
+## Henüz bulunmayan özellikler
 
-1. **0.2.x:** Önizleme performansı, kaydırıcı senkronizasyonu, işlem kuyruğu ve hata raporu.
-2. **0.3.x:** Ten, gelinlik/beyaz ve siyah kıyafet koruma seçenekleri.
-3. **0.4.x:** LUT içe aktarma, otomatik beyaz dengesi ve pozlama araçları.
-4. **0.5.x:** RAW desteği, alt klasörler, EXIF/ICC yönetimi ve gelişmiş toplu işlem.
+- RAW dosyalarını doğrudan geliştirme
+- Yapay zekâ tabanlı hassas yüz/ten, gelinlik ve kıyafet maskeleri
+- HSL renk kanalı paneli, eğriler ve renk tekerlekleri
+- Otomatik beyaz dengesi ve gelişmiş gürültü/görüntü keskinleştirme
+- Alt klasörleri tarama, işlem kuyruğu, iptal ve ayrıntılı hata raporu
+- Gelişmiş renk yönetimi ve soft-proof
+
+## Kurulum
+
+Windows 10/11 ve Python 3.10+ gerekir. `Baslat.bat` paketleri kurup uygulamayı açar. EXE üretmek için `EXE_Olustur.bat` çalıştırılabilir.
+
+GitHub Actions, her main dalı güncellemesinde Windows EXE üretir ve testleri çalıştırır. Çıktı Actions sayfasındaki artifact olarak sunulur.
+
+## Testler
+
+PowerShell komutu: `python -m unittest discover -s tests -v`
 
 ## Lisans
 
