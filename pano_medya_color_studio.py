@@ -27,6 +27,10 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         self.root.minsize(980, 650)
         self.source = None
         self.reference = None
+        self.lut = None
+        self.show_original = False
+        self.source_exif = None
+        self.source_icc = None
         self.current_path = None
         self.preview_image = None
         self.settings = DEFAULTS.copy()
@@ -80,7 +84,11 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
             ("tint", "Ton / Tint", -50, 50), ("contrast", "Kontrast", -40, 60),
             ("highlights", "Parlak Alanlar", -50, 80), ("shadows", "Gölgeler", -50, 80),
             ("saturation", "Doygunluk", -80, 50), ("cream", "Krem Sıcaklığı", 0, 80),
-            ("match", "Referans Eşleştirme", 0, 100)
+            ("match", "Referans Eşleştirme", 0, 100),
+            ("skin_protect", "Ten Koruma", 0, 100),
+            ("white_protect", "Gelinlik / Beyaz Koruma", 0, 100),
+            ("dark_protect", "Siyah / Gölge Koruma", 0, 100),
+            ("lut_strength", "LUT Yoğunluğu", 0, 100)
         ]
         for key, label, low, high in descriptions:
             row = ttk.Frame(panel)
@@ -109,7 +117,11 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         if not path:
             return
         try:
-            self.source = Image.open(path).convert("RGB")
+            opened = Image.open(path)
+            self.source_exif = opened.getexif()
+            self.source_icc = opened.info.get("icc_profile")
+            self.source = ImageOps.exif_transpose(opened).convert("RGB")
+            self.show_original = False
             self.current_path = path
             self.status.set(Path(path).name)
             self._refresh_preview()
@@ -217,7 +229,7 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         if not path:
             return
         try:
-            self._save_result(grade_image(self.source, self.settings, self.reference, self.lut), path)
+            self._save_result(grade_image(self.source, self.settings, self.reference, self.lut), path, self.source_exif, self.source_icc)
             self.status.set(f"Kaydedildi: {Path(path).name}")
         except Exception as exc:
             messagebox.showerror("Kaydetme hatası", str(exc))
@@ -237,10 +249,10 @@ def grade_image(image, settings, reference=None, lut=None):\n    return process_
         done, errors = 0, 0
         for path in paths:
             try:
-                image = Image.open(path).convert("RGB")
-                result = grade_image(image, self.settings.copy(), self.reference)
+                image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+                result = grade_image(image, settings_snapshot, reference_snapshot, lut_snapshot)
                 target = Path(output) / f"{path.stem}_pano{path.suffix.lower()}"
-                result.save(target, quality=95)
+                self._save_result(result, target, image.getexif(), image.info.get("icc_profile"))
                 done += 1
             except Exception:
                 errors += 1
