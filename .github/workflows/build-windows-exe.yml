@@ -15,10 +15,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Kaynak kodunu indir
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Python kur
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -39,7 +39,7 @@ jobs:
         run: pyinstaller --noconfirm --clean --onefile --windowed --name PanoMedyaColorStudio pano_medya_color_studio.py
 
       - name: EXE dosyasını Actions çıktısı olarak yükle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Pano-Medya-Color-Studio-Windows
           path: dist/PanoMedyaColorStudio.exe
