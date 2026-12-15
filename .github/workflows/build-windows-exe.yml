@@ -1,0 +1,48 @@
+name: Windows EXE Build
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Kaynak kodunu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Bağımlılıkları yükle
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: EXE oluştur
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name PanoMedyaColorStudio pano_medya_color_studio.py
+
+      - name: EXE dosyasını Actions çıktısı olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pano-Medya-Color-Studio-Windows
+          path: dist/PanoMedyaColorStudio.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Sürüm etiketi ise GitHub Release oluştur
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/PanoMedyaColorStudio.exe
+          generate_release_notes: true
