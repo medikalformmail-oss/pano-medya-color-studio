@@ -224,8 +224,10 @@ class ColorStudio:
             self._hsl_loading = True
             channel = names[selected.get()]
             for suffix in ("hue", "sat", "light"):
-                controls[suffix].set(self.settings[f"hsl_{channel}_{suffix}"])
-                value_labels[suffix].configure(text=str(self.settings[f"hsl_{channel}_{suffix}"]))
+                current = self.settings[f"hsl_{channel}_{suffix}"]
+                controls[suffix].set(current)
+                controls[suffix + "_scale"].set(current)
+                value_labels[suffix].configure(text=str(current))
             self._hsl_loading = False
 
         def changed(suffix, value):
