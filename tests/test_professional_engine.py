@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from professional_engine import apply_cube_lut, load_cube, process_image
+from professional_engine import apply_cube_lut, apply_hsl_channels, load_cube, process_image
 
 
 class ProfessionalEngineTests(unittest.TestCase):
@@ -33,6 +33,17 @@ class ProfessionalEngineTests(unittest.TestCase):
             lut = load_cube(path)
         sample = np.array([[[0, 128, 255], [255, 64, 0]]], dtype=np.uint8)
         result = apply_cube_lut(sample, lut, 100)
+        np.testing.assert_allclose(result, sample, atol=1)
+
+    def test_hsl_adjustment_targets_selected_color_band(self):
+        sample = np.array([[[255, 0, 0], [0, 0, 255]]], dtype=np.uint8)
+        result = apply_hsl_channels(sample, {"hsl_red_hue": 30})
+        self.assertFalse(np.array_equal(result[0, 0], sample[0, 0]))
+        np.testing.assert_allclose(result[0, 1], sample[0, 1], atol=2)
+
+    def test_hsl_zero_settings_preserve_image(self):
+        sample = np.array([[[210, 80, 65], [35, 120, 190], [230, 230, 225]]], dtype=np.uint8)
+        result = apply_hsl_channels(sample, {})
         np.testing.assert_allclose(result, sample, atol=1)
 
     def test_rejects_invalid_cube(self):
