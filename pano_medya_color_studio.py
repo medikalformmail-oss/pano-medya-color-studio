@@ -6,66 +6,20 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageTk, ImageEnhance
+from PIL import Image, ImageTk, ImageOps
+from professional_engine import process_image, load_cube
 
 APP_NAME = "Pano Medya Color Studio"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 DEFAULTS = {
     "exposure": 8, "temperature": -12, "tint": -5, "contrast": 8,
     "highlights": 35, "shadows": 25, "saturation": -12,
-    "cream": 22, "match": 35
+    "cream": 22, "match": 35,
+    "skin_protect": 65, "white_protect": 75, "dark_protect": 55, "lut_strength": 100
 }
 
-def pil_to_bgr(image):
-    rgb = np.asarray(image.convert("RGB"))
-    return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-
-def bgr_to_pil(image):
-    return Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-
-def match_reference(source, reference, strength):
-    if reference is None or strength <= 0:
-        return source
-    src_lab = cv2.cvtColor(source, cv2.COLOR_BGR2LAB).astype(np.float32)
-    ref_lab = cv2.cvtColor(reference, cv2.COLOR_BGR2LAB).astype(np.float32)
-    src_mean, src_std = cv2.meanStdDev(src_lab)
-    ref_mean, ref_std = cv2.meanStdDev(ref_lab)
-    matched = (src_lab - src_mean.reshape(1, 1, 3)) * (
-        ref_std.reshape(1, 1, 3) / (src_std.reshape(1, 1, 3) + 1e-6)
-    ) + ref_mean.reshape(1, 1, 3)
-    matched = np.clip(matched, 0, 255)
-    amount = max(0.0, min(1.0, strength / 100.0))
-    out = src_lab * (1.0 - amount) + matched * amount
-    return cv2.cvtColor(np.uint8(np.clip(out, 0, 255)), cv2.COLOR_LAB2BGR)
-
-def grade_image(image, settings, reference=None):
-    arr = pil_to_bgr(image)
-    if reference is not None:
-        arr = match_reference(arr, pil_to_bgr(reference), settings["match"])
-    lab = cv2.cvtColor(arr, cv2.COLOR_BGR2LAB).astype(np.float32)
-    l, a, b = cv2.split(lab)
-    # Soft highlight/shadow shaping in luminance.
-    lum = l / 255.0
-    highlights = settings["highlights"] / 100.0
-    shadows = settings["shadows"] / 100.0
-    l = l + highlights * np.maximum(lum - 0.48, 0) * 42
-    l = l + shadows * np.maximum(0.52 - lum, 0) * 35
-    l = (l - 128) * (1 + settings["contrast"] / 100.0) + 128
-    l *= 2 ** (settings["exposure"] / 100.0)
-    # Warm/cool and green/magenta shifts in LAB chroma.
-    b += settings["temperature"] * 0.42
-    a += settings["tint"] * 0.32
-    b += settings["cream"] * 0.20
-    lab = cv2.merge([np.clip(l, 0, 255), np.clip(a, 0, 255), np.clip(b, 0, 255)])
-    out = cv2.cvtColor(np.uint8(lab), cv2.COLOR_LAB2BGR)
-    if settings["saturation"]:
-        hsv = cv2.cvtColor(out, cv2.COLOR_BGR2HSV).astype(np.float32)
-        hsv[:, :, 1] *= 1 + settings["saturation"] / 100.0
-        out = cv2.cvtColor(np.uint8(np.clip(hsv, 0, 255)), cv2.COLOR_HSV2BGR)
-    return bgr_to_pil(out)
-
-class ColorStudio:
+def grade_image(image, settings, reference=None, lut=None):\n    return process_image(image, settings, reference, lut)\n\nclass ColorStudio:
     def __init__(self, root):
         self.root = root
         self.root.title(f"{APP_NAME}  |  v{VERSION}")
@@ -97,7 +51,7 @@ class ColorStudio:
         toolbar = ttk.Frame(self.root, padding=(16, 4))
         toolbar.pack(fill="x")
         ttk.Button(toolbar, text="Fotoğraf Aç", command=self.open_image).pack(side="left", padx=3)
-        ttk.Button(toolbar, text="Referans Fotoğrafı", command=self.open_reference).pack(side="left", padx=3)
+        ttk.Button(toolbar, text="Referans Fotoğrafı", command=self.open_reference).pack(side="left", padx=3)\n        ttk.Button(toolbar, text="3D LUT Yükle (.cube)", command=self.open_lut).pack(side="left", padx=3)\n        ttk.Button(toolbar, text="Önce / Sonra", command=self.toggle_compare).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Düzenlenmiş Fotoğrafı Kaydet", command=self.save_image).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Toplu Düzenle", command=self.batch_dialog).pack(side="left", padx=3)
         ttk.Button(toolbar, text="Bej Preseti", command=self.apply_preset).pack(side="right", padx=3)
@@ -140,7 +94,7 @@ class ColorStudio:
                               command=lambda v, k=key, lab=value_label: self._slider(k, v, lab))
             scale.set(var.get())
             scale.pack(fill="x", pady=(2, 0))
-        footer = ttk.Label(self.root, text="İşlem orijinal dosyanın üzerine yazmaz. Önizleme temel LAB renk eşleştirmesi kullanır.",
+        footer = ttk.Label(self.root, text="Orijinal dosya korunur • 3D LUT • Ten / beyaz / koyu alan koruma • Önce/Sonra",
                            padding=(16, 8), font=("Segoe UI", 9))
         footer.pack(fill="x")
 
@@ -166,7 +120,7 @@ class ColorStudio:
         path = filedialog.askopenfilename(filetypes=[("Görseller", "*.jpg *.jpeg *.png *.tif *.tiff *.bmp")])
         if path:
             try:
-                self.reference = Image.open(path).convert("RGB")
+                self.reference = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
                 self.status.set(f"Referans: {Path(path).name}")
                 self._refresh_preview()
             except Exception as exc:
@@ -176,7 +130,7 @@ class ColorStudio:
         if self.source is None:
             return
         try:
-            result = grade_image(self.source, self.settings, self.reference)
+            result = self.source.copy() if self.show_original else grade_image(self.source, self.settings, self.reference, self.lut)
             result.thumbnail((850, 590), Image.Resampling.LANCZOS)
             self.preview_image = ImageTk.PhotoImage(result)
             self.preview_label.configure(image=self.preview_image, text="")
@@ -192,7 +146,7 @@ class ColorStudio:
         self._refresh_preview()
 
     def reset(self):
-        self.settings = {k: 0 for k in DEFAULTS}
+        self.settings = {k: 0 for k in DEFAULTS}\n        self.settings.update({"skin_protect": 65, "white_protect": 75, "dark_protect": 55, "lut_strength": 100})
         for key, var in self.vars.items():
             var.set(0)
         self._sync_scales()
@@ -220,6 +174,40 @@ class ColorStudio:
                         for scale, key in zip(scales, DEFAULTS):
                             scale.set(self.settings[key])
 
+
+    def open_lut(self):
+        path = filedialog.askopenfilename(title="3D LUT dosyası seçin",
+            filetypes=[("3D LUT", "*.cube"), ("Tüm dosyalar", "*.*")])
+        if not path:
+            return
+        try:
+            self.lut = load_cube(path)
+            self.status.set(f"LUT yüklendi: {Path(path).name}")
+            self._refresh_preview()
+        except Exception as exc:
+            messagebox.showerror("LUT yükleme hatası", str(exc))
+
+    def toggle_compare(self):
+        if self.source is None:
+            messagebox.showinfo("Bilgi", "Önce fotoğraf açın.")
+            return
+        self.show_original = not self.show_original
+        self.status.set("Orijinal görüntü" if self.show_original else "Düzenlenmiş görüntü")
+        self._refresh_preview()
+
+    def _save_result(self, image, path):
+        suffix = Path(path).suffix.lower()
+        options = {}
+        if suffix in {".jpg", ".jpeg"}:
+            options = {"quality": 95, "optimize": True, "progressive": True}
+            if self.source_icc:
+                options["icc_profile"] = self.source_icc
+            if self.source_exif:
+                options["exif"] = self.source_exif.tobytes()
+        elif suffix in {".tif", ".tiff"} and self.source_icc:
+            options["icc_profile"] = self.source_icc
+        image.save(path, **options)
+
     def save_image(self):
         if self.source is None:
             messagebox.showinfo("Bilgi", "Önce fotoğraf açın.")
@@ -229,7 +217,7 @@ class ColorStudio:
         if not path:
             return
         try:
-            grade_image(self.source, self.settings, self.reference).save(path, quality=95)
+            self._save_result(grade_image(self.source, self.settings, self.reference, self.lut), path)
             self.status.set(f"Kaydedildi: {Path(path).name}")
         except Exception as exc:
             messagebox.showerror("Kaydetme hatası", str(exc))
@@ -241,9 +229,9 @@ class ColorStudio:
         output = filedialog.askdirectory(title="Çıktı klasörünü seçin")
         if not output:
             return
-        threading.Thread(target=self._batch_worker, args=(folder, output), daemon=True).start()
+        settings_snapshot = self.settings.copy()\n        reference_snapshot = self.reference.copy() if self.reference is not None else None\n        lut_snapshot = self.lut\n        threading.Thread(target=self._batch_worker, args=(folder, output, settings_snapshot, reference_snapshot, lut_snapshot), daemon=True).start()
 
-    def _batch_worker(self, folder, output):
+    def _batch_worker(self, folder, output, settings_snapshot, reference_snapshot, lut_snapshot):
         extensions = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
         paths = [p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() in extensions]
         done, errors = 0, 0
