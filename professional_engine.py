@@ -83,6 +83,14 @@ HSL_CHANNELS = {
 
 def apply_hsl_channels(rgb, settings):
     """Apply independent hue, saturation and lightness adjustments per hue band."""
+    # Avoid an unnecessary RGB->HLS->RGB round-trip when the panel is untouched.
+    # OpenCV's 8-bit conversion can otherwise shift a few channel values by 1-3.
+    if not any(
+        float(settings.get(f"hsl_{channel}_{component}", 0)) != 0
+        for channel in HSL_CHANNELS
+        for component in ("hue", "sat", "light")
+    ):
+        return rgb
     hls = cv2.cvtColor(rgb, cv2.COLOR_RGB2HLS).astype(np.float32)
     hue = hls[:, :, 0]
     saturation = hls[:, :, 2]
